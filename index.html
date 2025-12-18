@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Révision Socio - Flashcards Complètes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f3f4f6;
+        }
+        .card-container {
+            perspective: 1000px;
+            height: 400px;
+        }
+        .card {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 1rem;
+            padding: 2rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+        .card-front {
+            background-color: white;
+            color: #1f2937;
+            border: 2px solid #e5e7eb;
+        }
+        .card-back {
+            background-color: #4f46e5;
+            color: white;
+            transform: rotateY(180deg);
+            border: 2px solid #4f46e5;
+        }
+        .category-badge {
+            position: absolute;
+            top: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        /* Custom Scrollbar for long answers */
+        .card-back-content {
+            overflow-y: auto;
+            max-height: 100%;
+            width: 100%;
+            padding: 0 10px;
+        }
+        .card-back-content::-webkit-scrollbar {
+            width: 6px;
+        }
+        .card-back-content::-webkit-scrollbar-thumb {
+            background-color: rgba(255,255,255,0.3);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-indigo-700 text-white p-4 shadow-lg">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl md:text-2xl font-bold"><i class="fas fa-brain mr-2"></i>Révision Socio Bac 2</h1>
+            <div class="text-sm bg-indigo-800 px-3 py-1 rounded-full" id="progress-display">Carte 1 / 40</div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow container mx-auto p-4 flex flex-col items-center justify-center">
+        
+        <!-- Controls Top -->
+        <div class="w-full max-w-2xl mb-6 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex gap-2">
+                <select id="category-filter" class="bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="all">Toutes les catégories</option>
+                    <option value="intro">Intro & Méthodes</option>
+                    <option value="rituels">Rituels & Mauss</option>
+                    <option value="durkheim">Durkheim (Suicide)</option>
+                    <option value="bourdieu">Bourdieu (Classes)</option>
+                    <option value="weber">Weber & Autres</option>
+                </select>
+            </div>
+            <button onclick="shuffleCards()" class="text-indigo-600 hover:text-indigo-800 font-medium text-sm flex items-center transition">
+                <i class="fas fa-random mr-1"></i> Mélanger
+            </button>
+        </div>
+
+        <!-- Flashcard Area -->
+        <div class="w-full max-w-2xl card-container mb-8">
+            <div class="card" id="flashcard" onclick="flipCard()">
+                <!-- Front -->
+                <div class="card-front">
+                    <span class="category-badge bg-gray-100 text-gray-600" id="card-category">Catégorie</span>
+                    <h2 class="text-2xl font-bold text-center" id="card-question">Chargement...</h2>
+                    <p class="mt-8 text-gray-400 text-sm animate-pulse">(Clique pour voir la réponse)</p>
+                </div>
+                <!-- Back -->
+                <div class="card-back">
+                    <span class="category-badge bg-indigo-800 text-indigo-100" id="card-category-back">Catégorie</span>
+                    <div class="card-back-content flex flex-col justify-center h-full">
+                        <p class="text-lg leading-relaxed" id="card-answer">Réponse</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Controls -->
+        <div class="flex gap-4 items-center">
+            <button onclick="prevCard()" class="bg-white text-indigo-700 hover:bg-gray-50 border border-indigo-200 px-6 py-3 rounded-full shadow-sm font-bold transition transform hover:scale-105 active:scale-95">
+                <i class="fas fa-arrow-left mr-2"></i> Précédent
+            </button>
+            <button onclick="markKnown()" class="bg-green-100 text-green-700 hover:bg-green-200 px-4 py-3 rounded-full shadow-sm transition tooltip" title="Retirer cette carte (je connais)">
+                <i class="fas fa-check"></i>
+            </button>
+            <button onclick="nextCard()" class="bg-indigo-600 text-white hover:bg-indigo-700 px-6 py-3 rounded-full shadow-md font-bold transition transform hover:scale-105 active:scale-95">
+                Suivant <i class="fas fa-arrow-right ml-2"></i>
+            </button>
+        </div>
+
+        <div class="mt-8 text-center text-gray-500 text-sm">
+            <p>Basé sur la synthèse de Marie Cogneaux & les objectifs HEH 2026</p>
+        </div>
+
+    </main>
+
+    <script>
+        // Data based on the provided PDF and Objectives
+        const allCards = [
+            // --- Intro & Méthodes ---
+            {
+                category: "intro",
+                question: "Quelle est la différence fondamentale entre Sociologie et Anthropologie ?",
+                answer: "La <strong>Sociologie</strong> étudie souvent sa propre société (de l'intérieur) avec des méthodes quantitatives (stats, sondages).<br><br>L'<strong>Anthropologie</strong> étudie historiquement des sociétés éloignées (de l'extérieur) avec des méthodes qualitatives (immersion, observation)."
+            },
+            {
+                category: "intro",
+                question: "Qu'est-ce que l'observation participante et qui l'a popularisée ?",
+                answer: "C'est une méthode où le chercheur vit avec le groupe étudié pour comprendre sa culture 'de l'intérieur'.<br><br>Elle a été popularisée par <strong>Bronislaw Malinowski</strong> (objectif d'examen)."
+            },
+            {
+                category: "intro",
+                question: "Définis la Socialisation Primaire et Secondaire.",
+                answer: "<strong>Primaire :</strong> Durant l'enfance (famille), on apprend le langage et les bases affectives.<br><strong>Secondaire :</strong> Durant l'adolescence/âge adulte (école, travail), on apprend des rôles spécifiques (élève, professionnel)."
+            },
+            {
+                category: "intro",
+                question: "Qu'est-ce que la « Socialisation Tertiaire » (Hypothèse du cours) ?",
+                answer: "C'est la transformation radicale de l'identité suite à une <strong>rupture biographique</strong> (choc, accident, migration forcée) ou une modification profonde de l'environnement qui oblige à réapprendre les normes de base."
+            },
+
+            // --- Rituels & Mauss ---
+            {
+                category: "rituels",
+                question: "Quelles sont les 3 étapes d'un rite de passage selon Van Gennep ?",
+                answer: "1. <strong>Séparation</strong> (avant le changement, on quitte l'ancien statut).<br>2. <strong>Marge</strong> (moment 'entre-deux', liminal).<br>3. <strong>Agrégation</strong> (intégration dans le nouveau statut)."
+            },
+            {
+                category: "rituels",
+                question: "Cite 4 des 11 fonctions du rituel.",
+                answer: "Au choix parmi :<br>- Créer du lien social (cohésion)<br>- Régler les conflits (apaiser)<br>- Thérapeutique (gérer la souffrance)<br>- Magique (influencer le destin)<br>- Ordre social (montrer qui est le chef)<br>- Mémoire/Transmission"
+            },
+            {
+                category: "rituels",
+                question: "Quelle est la loi du don selon Marcel Mauss ?",
+                answer: "Le don n'est pas gratuit, il repose sur une triple obligation :<br>1. <strong>Donner</strong><br>2. <strong>Recevoir</strong> (accepter)<br>3. <strong>Rendre</strong> (contre-don)<br>Cela crée une dette symbolique qui maintient le lien social."
+            },
+            {
+                category: "rituels",
+                question: "Qu'est-ce que le Potlatch et la Kula ?",
+                answer: "<strong>Potlatch (Am. Nord) :</strong> Don agonistique (compétition) où l'on donne/détruit énormément pour montrer sa puissance.<br><strong>Kula (Mélanésie) :</strong> Échange circulaire d'objets sacrés (colliers, bracelets) entre îles pour le prestige et la paix, pas pour le profit."
+            },
+            {
+                category: "rituels",
+                question: "Analyse Vaudou : Que nous apprend le reportage au Bénin ?",
+                answer: "Le Vaudou n'est pas de la magie noire mais une religion et un système social complet. Il montre un <strong>syncrétisme</strong> (mélange avec le christianisme) et une fonction thérapeutique/sociale forte."
+            },
+
+            // --- Durkheim ---
+            {
+                category: "durkheim",
+                question: "Quelles sont les 3 caractéristiques du Fait Social selon Durkheim ?",
+                answer: "1. <strong>Extériorité</strong> (existe en dehors de moi).<br>2. <strong>Contrainte</strong> (s'impose à moi par sanction ou pression).<br>3. <strong>Généralité</strong> (répandu dans le groupe)."
+            },
+            {
+                category: "durkheim",
+                question: "Quels sont les 4 types de suicide selon Durkheim ?",
+                answer: "1. <strong>Égoïste</strong> (Défaut d'intégration : trop seul).<br>2. <strong>Altruiste</strong> (Excès d'intégration : sacrifice pour le groupe).<br>3. <strong>Anomique</strong> (Défaut de régulation : perte de repères, crise).<br>4. <strong>Fataliste</strong> (Excès de régulation : trop de règles, esclavage)."
+            },
+            {
+                category: "durkheim",
+                question: "Pourquoi le suicide est-il plus fréquent chez les protestants que chez les catholiques (selon Durkheim) ?",
+                answer: "Car le protestantisme favorise le <strong>libre examen</strong> et l'individualisme, ce qui réduit la cohésion du groupe (moins d'intégration), alors que l'Église catholique encadre davantage ses fidèles."
+            },
+
+            // --- Bourdieu ---
+            {
+                category: "bourdieu",
+                question: "Définis le Capital Culturel et ses 3 formes.",
+                answer: "Ressources liées à la culture et au savoir.<br>1. <strong>Incorporé :</strong> Langage, aisance, savoir-être (en nous).<br>2. <strong>Objectivé :</strong> Livres, instruments, tableaux.<br>3. <strong>Institutionnalisé :</strong> Diplômes officiels."
+            },
+            {
+                category: "bourdieu",
+                question: "Qu'est-ce que l'Habitus ?",
+                answer: "C'est un système de dispositions durables (manières de penser, d'agir, de sentir) acquis par notre milieu social, qui guide nos choix inconsciemment."
+            },
+            {
+                category: "bourdieu",
+                question: "Qu'est-ce que l'Hexis Corporelle (Bourdieu) ?",
+                answer: "C'est la dimension physique de l'habitus. C'est la manière dont le social s'inscrit dans le corps : posture, accent, façon de marcher, de manger, qui trahit notre origine sociale."
+            },
+            {
+                category: "bourdieu",
+                question: "Qu'est-ce que l'Ethos (Bourdieu) ?",
+                answer: "Ce sont les principes moraux et les valeurs intériorisés (souvent inconscients) qui guident la conduite quotidienne (ex: l'ethos du travail acharné, l'ethos de la discrétion)."
+            },
+            {
+                category: "bourdieu",
+                question: "Pourquoi l'école reproduit-elle les inégalités selon Bourdieu ?",
+                answer: "Parce qu'elle valorise la <strong>Culture Légitime</strong> (celle des classes dominantes). Les enfants des classes sup. sont 'chez eux' à l'école, tandis que les classes populaires vivent un décalage culturel (violence symbolique)."
+            },
+            {
+                category: "bourdieu",
+                question: "Qu'est-ce qu'un « Transclasse » ?",
+                answer: "Un individu qui change de classe sociale (souvent par les études). Il vit souvent un sentiment de décalage, de 'trahison' envers son milieu d'origine (honte) et d'illégitimité dans son nouveau milieu."
+            },
+
+            // --- Weber & Divers ---
+            {
+                category: "weber",
+                question: "Quelle est la thèse de Weber dans 'L'éthique protestante et l'esprit du capitalisme' ?",
+                answer: "La culture religieuse protestante (calviniste) a favorisé le capitalisme. La valeur du <strong>travail</strong> acharné et l'<strong>ascétisme</strong> (ne pas dépenser pour le plaisir mais épargner/réinvestir) étaient vus comme signes d'élection divine."
+            },
+            {
+                category: "weber",
+                question: "Qu'est-ce que le 'Genre' en sociologie ?",
+                answer: "C'est une construction sociale (et non biologique) qui définit les rôles, comportements et attributs considérés comme appropriés pour les hommes et les femmes dans une société donnée."
+            },
+            {
+                category: "weber",
+                question: "Explique le système des castes (Inde).",
+                answer: "Système de hiérarchie sociale rigide, héréditaire (naissance), fondé sur la pureté religieuse. Il détermine le métier, le mariage et les relations sociales (pas de mélange)."
+            },
+            {
+                category: "weber",
+                question: "Spinoza : Qu'est-ce que la 'Puissance d'agir' ?",
+                answer: "C'est la capacité d'un individu à augmenter sa liberté et son autonomie en comprenant les causes qui le déterminent. Plus on comprend ce qui nous influence (sociologie), plus on est libre."
+            }
+        ];
+
+        // State
+        let currentCards = [...allCards];
+        let currentIndex = 0;
+        let isFlipped = false;
+
+        // Elements
+        const cardElement = document.getElementById('flashcard');
+        const cardQuestion = document.getElementById('card-question');
+        const cardAnswer = document.getElementById('card-answer');
+        const cardCategory = document.getElementById('card-category');
+        const cardCategoryBack = document.getElementById('card-category-back');
+        const progressDisplay = document.getElementById('progress-display');
+        const filterSelect = document.getElementById('category-filter');
+
+        // Functions
+        function loadCard(index) {
+            if (currentCards.length === 0) {
+                cardQuestion.textContent = "Félicitations !";
+                cardAnswer.textContent = "Tu as terminé cette session.";
+                cardCategory.textContent = "Fin";
+                cardCategoryBack.textContent = "Fin";
+                return;
+            }
+
+            const card = currentCards[index];
+            cardQuestion.innerHTML = card.question;
+            cardAnswer.innerHTML = card.answer;
+            
+            // Format category name
+            const catName = card.category.charAt(0).toUpperCase() + card.category.slice(1);
+            cardCategory.textContent = catName;
+            cardCategoryBack.textContent = catName;
+
+            updateProgress();
+            
+            // Reset flip
+            isFlipped = false;
+            cardElement.classList.remove('flipped');
+        }
+
+        function flipCard() {
+            if (currentCards.length === 0) return;
+            isFlipped = !isFlipped;
+            if (isFlipped) {
+                cardElement.classList.add('flipped');
+            } else {
+                cardElement.classList.remove('flipped');
+            }
+        }
+
+        function nextCard() {
+            if (currentCards.length === 0) return;
+            currentIndex = (currentIndex + 1) % currentCards.length;
+            loadCard(currentIndex);
+        }
+
+        function prevCard() {
+            if (currentCards.length === 0) return;
+            currentIndex = (currentIndex - 1 + currentCards.length) % currentCards.length;
+            loadCard(currentIndex);
+        }
+
+        function shuffleCards() {
+            for (let i = currentCards.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [currentCards[i], currentCards[j]] = [currentCards[j], currentCards[i]];
+            }
+            currentIndex = 0;
+            loadCard(currentIndex);
+        }
+
+        function markKnown() {
+            if (currentCards.length === 0) return;
+            // Remove current card
+            currentCards.splice(currentIndex, 1);
+            
+            if (currentIndex >= currentCards.length) {
+                currentIndex = 0;
+            }
+            loadCard(currentIndex);
+        }
+
+        function updateProgress() {
+            if (currentCards.length === 0) {
+                progressDisplay.textContent = "Terminé !";
+            } else {
+                progressDisplay.textContent = `Carte ${currentIndex + 1} / ${currentCards.length}`;
+            }
+        }
+
+        // Event Listeners
+        filterSelect.addEventListener('change', (e) => {
+            const category = e.target.value;
+            if (category === 'all') {
+                currentCards = [...allCards];
+            } else {
+                currentCards = allCards.filter(card => card.category === category);
+            }
+            currentIndex = 0;
+            loadCard(0);
+        });
+
+        // Initialize
+        loadCard(0);
+
+    </script>
+</body>
+</html>
